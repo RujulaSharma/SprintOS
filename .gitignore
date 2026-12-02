@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+*.log
+coverage/
+*.tsbuildinfo
+/outputs/01a21de2-0719-7d41-a9aa-327cfee24cc4/
+backend/uploads/
+.local/

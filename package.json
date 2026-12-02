@@ -1,0 +1,27 @@
+{
+  "name": "taskflow",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "start:local": "concurrently --kill-others -n db,mail,app \"npm run db:local\" \"npm run mail:local\" \"npm run dev\"",
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "test": "npm test -w backend",
+    "db:generate": "npm run db:generate -w backend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "db:seed": "npm run db:seed -w backend",
+    "db:local": "node scripts/local-db.mjs",
+    "mail:local": "node scripts/local-mail.mjs",
+    "format": "prettier --write frontend/src backend/src backend/tests scripts README.md docs package.json frontend/package.json backend/package.json",
+    "test:smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "embedded-postgres": "^17.12.0-beta.19",
+    "prettier": "^3.10.1",
+    "smtp-server": "^3.21.7"
+  }
+}
