@@ -23,5 +23,8 @@
     "embedded-postgres": "^17.12.0-beta.19",
     "prettier": "^3.10.1",
     "smtp-server": "^3.21.7"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }
