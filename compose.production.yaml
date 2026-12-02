@@ -1,0 +1,5 @@
+services:
+  api:
+    image: ghcr.io/${TASKFLOW_REPOSITORY:?Set TASKFLOW_REPOSITORY}/taskflow-api:${TASKFLOW_IMAGE_TAG:-latest}
+  web:
+    image: ghcr.io/${TASKFLOW_REPOSITORY:?Set TASKFLOW_REPOSITORY}/taskflow-web:${TASKFLOW_IMAGE_TAG:-latest}

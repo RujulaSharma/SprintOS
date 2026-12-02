@@ -1,0 +1,77 @@
+name: Publish and optionally deploy TaskFlow
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to the configured production SSH host
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    outputs:
+      repository: ${{ steps.names.outputs.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve image namespace
+        id: names
+        shell: bash
+        run: printf 'repository=%s\n' "${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.names.outputs.repository }}/taskflow-api:${{ github.sha }}
+            ghcr.io/${{ steps.names.outputs.repository }}/taskflow-api:latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.names.outputs.repository }}/taskflow-web:${{ github.sha }}
+            ghcr.io/${{ steps.names.outputs.repository }}/taskflow-web:latest
+  deploy:
+    if: ${{ inputs.deploy }}
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Install deployment key and pinned host identity
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          test -n "$DEPLOY_KEY"
+          test -n "$DEPLOY_KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Pull and run the published revision
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          IMAGE_TAG: ${{ github.sha }}
+          IMAGE_REPOSITORY: ${{ needs.publish.outputs.repository }}
+        shell: bash
+        run: |
+          [[ "$DEPLOY_USER" =~ ^[a-zA-Z0-9_-]+$ ]]
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
+          [[ "$IMAGE_TAG" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$IMAGE_REPOSITORY" =~ ^[a-z0-9_.-]+/[a-z0-9_.-]+$ ]]
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "cd /srv/taskflow && export TASKFLOW_IMAGE_TAG='$IMAGE_TAG' TASKFLOW_REPOSITORY='$IMAGE_REPOSITORY' && docker compose -f compose.yaml -f compose.production.yaml pull api web && docker compose -f compose.yaml -f compose.production.yaml up -d --no-build && docker compose -f compose.yaml -f compose.production.yaml ps"
