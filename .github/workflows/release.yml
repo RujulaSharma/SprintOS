@@ -1,4 +1,4 @@
-name: Publish and optionally deploy TaskFlow
+name: Publish and optionally deploy SprintOS
 on:
   workflow_dispatch:
     inputs:

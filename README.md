@@ -2,7 +2,7 @@
 
 **Enterprise project, sprint, and team operations workspace built with React, TypeScript, Express, Prisma, and PostgreSQL.**
 
-SprintOS (`@taskflow/*` workspace) unifies multi-tenant project management, five-column Kanban boards with dependency cycle protection, real-time Socket.IO workspace synchronization, team workload planning, calendars, and analytics reporting inside a single full-stack TypeScript monorepo.
+SprintOS (`@sprintos/*` workspace) unifies multi-tenant project management, five-column Kanban boards with dependency cycle protection, real-time Socket.IO workspace synchronization, team workload planning, calendars, and analytics reporting inside a single full-stack TypeScript monorepo.
 
 ---
 
@@ -29,7 +29,7 @@ SprintOS (`@taskflow/*` workspace) unifies multi-tenant project management, five
 
 SprintOS is backed by a real PostgreSQL 17 database and a modular Express REST + Socket.IO backend. Dashboard KPIs, six-month velocity trends, team workload capacities, Kanban ordering, notifications, and audit trails are computed dynamically from persisted records—no browser-side mock data or static fixtures.
 
-> **Naming Note:** This repository is maintained as **SprintOS** (`RujulaSharma/SprintOS`), while internal npm workspace packages (`@taskflow/frontend`, `@taskflow/backend`), default database/container names (`taskflow`), and starter application branding use the `TaskFlow` identifier. All setup commands, URLs, and environment variables below match the codebase directly.
+> **Naming:** The application and npm workspaces use **SprintOS** (`@sprintos/frontend`, `@sprintos/backend`). Existing database identifiers, demo account addresses, deployment variables, and stored preferences retain their original keys for compatibility.
 
 ---
 
@@ -300,7 +300,7 @@ Configure `backend/.env` for npm workspace development or root `.env` for Docker
 | `COOKIE_SECURE`                               | Enforce HTTPS-only refresh cookies (`true` in HTTPS prod) | `false` for local HTTP                     |
 | `SMTP_HOST`                                   | Outbound SMTP hostname                                    | `localhost` (`mail` in Compose)            |
 | `SMTP_PORT`                                   | Outbound SMTP port                                        | `1025`                                     |
-| `SMTP_FROM`                                   | Sender address for account emails                         | `TaskFlow <hello@taskflow.local>`          |
+| `SMTP_FROM`                                   | Sender address for account emails                         | `SprintOS <hello@taskflow.local>`          |
 | `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_SECURE` | Optional SMTP auth credentials & TLS flag                 | Empty / `false`                            |
 | `SEED_EMAIL`                                  | Admin account email created by `db:seed`                  | `alex@taskflow.local`                      |
 | `SEED_PASSWORD`                               | Demo password used by `db:seed` (min 10 chars)            | Randomly generated locally                 |

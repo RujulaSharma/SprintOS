@@ -38,7 +38,7 @@ export async function api<T = any>(
       },
     });
   } catch {
-    throw new Error('Cannot reach TaskFlow. Check that the API server is running.');
+    throw new Error('Cannot reach SprintOS. Check that the API server is running.');
   }
   if (response.status === 401 && retry && !path.startsWith('/auth/')) {
     try {

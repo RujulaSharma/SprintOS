@@ -153,7 +153,7 @@ const operations: Record<string, string[]> = {
 export const openapi = {
   openapi: '3.0.3',
   info: {
-    title: 'TaskFlow API',
+    title: 'SprintOS API',
     version: '1.0.0',
     description:
       'Organization-scoped REST API. Login returns a 15-minute bearer token. Authorize with that token using the lock button. Refresh and logout use a rotating HttpOnly cookie. Managers and admins manage projects/tasks; members update their assigned tasks and collaborate. All examples require IDs from your own workspace.',

@@ -15,7 +15,7 @@ export default function Analytics() {
       const { jsPDF } = await import('jspdf');
       const doc = new jsPDF();
       doc.setFontSize(25);
-      doc.text('TaskFlow | Workspace report', 18, 25);
+      doc.text('SprintOS | Workspace report', 18, 25);
       doc.setFontSize(11);
       doc.text('Generated ' + new Date().toLocaleString(), 18, 37);
       let y = 52;
@@ -40,7 +40,7 @@ export default function Analytics() {
         );
         y += 9;
       }
-      doc.save('taskflow-report.pdf');
+      doc.save('sprintos-report.pdf');
       toast('Report downloaded.');
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -58,7 +58,7 @@ export default function Analytics() {
           <button
             className="btn"
             onClick={() =>
-              download('/workspace/reports/csv', 'taskflow-report.csv').catch((e) =>
+              download('/workspace/reports/csv', 'sprintos-report.csv').catch((e) =>
                 toast(e.message, 'error'),
               )
             }

@@ -32,6 +32,6 @@ async function seed(){
     await tx.notification.create({data:{organizationId:org.id,userId:users[0].id,title:'Welcome to your workspace',message:'Your projects, people, and progress. All in one place.'}});
     await tx.notification.create({data:{organizationId:org.id,userId:users[0].id,title:'Your team is ready',message:'Product & Design has 6 members. Take a look at the team workload.'}});
   },{timeout:60000});
-  console.log('TaskFlow workspace seeded successfully. Sign in using SEED_EMAIL and SEED_PASSWORD.');
+  console.log('SprintOS workspace seeded successfully. Sign in using SEED_EMAIL and SEED_PASSWORD.');
 }
 seed().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>db.$disconnect());

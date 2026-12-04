@@ -81,7 +81,7 @@ export function Brand() {
       <span className="brand-symbol">
         <Check size={20} strokeWidth={3} />
       </span>
-      TaskFlow<span className="brand-period">.</span>
+      SprintOS<span className="brand-period">.</span>
     </span>
   );
 }
@@ -332,7 +332,7 @@ function Workspace() {
       )}
       {search && <SearchDialog onClose={() => setSearch(false)} />}
       {help && (
-        <Modal title="Welcome to TaskFlow" onClose={() => setHelp(false)}>
+        <Modal title="Welcome to SprintOS" onClose={() => setHelp(false)}>
           <div className="modal-content help-content">
             <span className="eyebrow">MAKE ROOM FOR GREAT WORK</span>
             <h2>Your team’s next chapter starts here.</h2>

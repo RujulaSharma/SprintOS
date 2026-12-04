@@ -162,7 +162,7 @@ export function AuthPage({ mode }: { mode: string }) {
           </div>
         </div>
         <small className="auth-copyright">
-          © {new Date().getFullYear()} TaskFlow. A little clarity goes a long way.
+          © {new Date().getFullYear()} SprintOS. A little clarity goes a long way.
         </small>
       </div>
       <div className="auth-form-side">
@@ -304,7 +304,7 @@ export function AuthPage({ mode }: { mode: string }) {
           <p className="auth-switch">
             {mode === 'login' ? (
               <>
-                New to TaskFlow? <Link to="/register">Create an account</Link>
+                New to SprintOS? <Link to="/register">Create an account</Link>
               </>
             ) : (
               <>
@@ -355,7 +355,7 @@ export function Landing() {
             Create your workspace
           </Link>
           <Link className="btn" to="/login">
-            Open TaskFlow
+            Open SprintOS
           </Link>
         </div>
         <div className="landing-cards">

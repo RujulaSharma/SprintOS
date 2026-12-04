@@ -39,7 +39,7 @@ io.on('connection', (socket) => {
 });
 setRealtime(io);
 server.listen(Number(process.env.PORT || 4000), process.env.HOST || '127.0.0.1', () =>
-  console.log(`TaskFlow API: http://127.0.0.1:${process.env.PORT || 4000}`),
+  console.log(`SprintOS API: http://127.0.0.1:${process.env.PORT || 4000}`),
 );
 for (const signal of ['SIGTERM', 'SIGINT'])
   process.on(signal, () => {

@@ -1,4 +1,4 @@
-name: TaskFlow CI
+name: SprintOS CI
 on:
   push:
     branches: [main, 'codex/**']

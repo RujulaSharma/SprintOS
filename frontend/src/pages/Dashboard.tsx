@@ -72,7 +72,7 @@ export default function Dashboard({ onCreate }: { onCreate: () => void }) {
                 <button
                   className="text-button"
                   onClick={() =>
-                    download('/workspace/reports/csv', 'taskflow-report.csv').catch((e) =>
+                    download('/workspace/reports/csv', 'sprintos-report.csv').catch((e) =>
                       toast(e.message, 'error'),
                     )
                   }

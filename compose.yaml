@@ -23,7 +23,7 @@ services:
       APP_URL: ${APP_URL:-http://localhost:8080}
       SMTP_HOST: ${SMTP_HOST:-mail}
       SMTP_PORT: ${SMTP_PORT:-1025}
-      SMTP_FROM: ${SMTP_FROM:-TaskFlow <hello@taskflow.local>}
+      SMTP_FROM: ${SMTP_FROM:-SprintOS <hello@taskflow.local>}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_SECURE: ${SMTP_SECURE:-false}

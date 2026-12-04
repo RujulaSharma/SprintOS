@@ -8,7 +8,7 @@ if (!fs.existsSync(envFile)) {
   const dbPassword = crypto.randomBytes(24).toString('hex');
   fs.writeFileSync(
     envFile,
-    `DATABASE_URL=postgresql://taskflow:${dbPassword}@localhost:5433/taskflow?schema=public\nJWT_SECRET=${crypto.randomBytes(48).toString('hex')}\nPORT=4000\nAPP_URL=http://localhost:5173\nSMTP_HOST=localhost\nSMTP_PORT=1025\nSMTP_FROM=TaskFlow <hello@taskflow.local>\nSEED_EMAIL=alex@taskflow.local\nSEED_PASSWORD=${crypto.randomBytes(12).toString('base64url')}\n`,
+    `DATABASE_URL=postgresql://taskflow:${dbPassword}@localhost:5433/taskflow?schema=public\nJWT_SECRET=${crypto.randomBytes(48).toString('hex')}\nPORT=4000\nAPP_URL=http://localhost:5173\nSMTP_HOST=localhost\nSMTP_PORT=1025\nSMTP_FROM=SprintOS <hello@taskflow.local>\nSEED_EMAIL=alex@taskflow.local\nSEED_PASSWORD=${crypto.randomBytes(12).toString('base64url')}\n`,
   );
   console.log('Created backend/.env with unique local credentials.');
 }
