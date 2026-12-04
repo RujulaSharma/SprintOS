@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>SprintOS</title>
+  <g transform="rotate(-4 32 32)">
+    <rect x="3" y="3" width="58" height="58" rx="17" fill="#8173d9"/>
+    <rect x="7" y="7" width="50" height="50" rx="13" fill="none" stroke="#fff" stroke-opacity=".11" stroke-width="4"/>
+    <path d="m19 32 9 9 18-18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
