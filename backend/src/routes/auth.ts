@@ -7,7 +7,14 @@ import { rateLimit } from 'express-rate-limit';
 import { db } from '../lib/db';
 import { asyncRoute, ApiError } from '../lib/errors';
 import { authenticate, secret, SessionRequest } from '../middleware/auth';
-import { sendLink } from '../services/mail';
+import { sendLink, sendVerificationCode } from '../services/mail';
+import {
+  createVerification,
+  matchesVerification,
+  invalidCode,
+  verificationLifetime,
+  verificationCooldown,
+} from '../services/verification';
 import { realtime } from '../services/activity';
 export const auth = Router();
 auth.use(
@@ -57,7 +64,7 @@ auth.post(
       .parse(req.body);
     if (await db.user.findUnique({ where: { email: data.email } }))
       throw new ApiError(409, 'An account with this email already exists.');
-    const token = randomBytes(32).toString('hex');
+    const { code, ...verification } = createVerification(data.email);
     const password = await bcrypt.hash(data.password, 12);
     const user = await db.$transaction(async (tx) => {
       const role = await tx.role.upsert({
@@ -70,8 +77,7 @@ auth.post(
           email: data.email,
           name: data.name,
           password,
-          verificationHash: hash(token),
-          verificationExpires: new Date(Date.now() + 86400000),
+          ...verification,
           memberships: {
             create: {
               role: { connect: { id: role.id } },
@@ -81,28 +87,54 @@ auth.post(
         },
       });
     });
-    await sendLink(user.email, user.name, token, 'verify');
-    res.status(201).json({ data: { message: 'Check your email to verify your account.' } });
+    await sendVerificationCode(user.email, user.name, code);
+    res.status(201).json({ data: { message: 'Enter the six-digit code sent to your email.' } });
   }),
 );
 auth.post(
   '/verify',
   asyncRoute(async (req, res) => {
-    const { token } = z.object({ token: z.string().min(32) }).parse(req.body);
-    const user = await db.user.findUnique({ where: { verificationHash: hash(token) } });
-    if (!user || !user.verificationExpires || user.verificationExpires < new Date())
-      throw new ApiError(400, 'This verification link is invalid or expired.');
-    const consumed = await db.user.updateMany({
-      where: {
-        id: user.id,
-        verificationHash: hash(token),
-        verificationExpires: { gt: new Date() },
-      },
-      data: { verified: true, verificationHash: null, verificationExpires: null },
+    const { email, code } = z
+      .object({
+        email: credentials.shape.email,
+        code: z.string().regex(/^\d{6}$/, 'Enter the six-digit verification code.'),
+      })
+      .parse(req.body);
+    // Commit failed attempts too. The conditional claim serializes concurrent submissions.
+    const userId = await db.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({ where: { email } });
+      if (!user || user.verified || !user.verificationHash) return null;
+      const claimed = await tx.user.updateMany({
+        where: {
+          id: user.id,
+          verified: false,
+          verificationHash: user.verificationHash,
+          verificationExpires: { gt: new Date() },
+          verificationAttempts: { lt: 5 },
+        },
+        data: { verificationAttempts: { increment: 1 } },
+      });
+      if (!claimed.count || !matchesVerification(email, code, user.verificationHash)) return null;
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          verified: true,
+          verificationHash: null,
+          verificationExpires: null,
+          verificationAttempts: 0,
+        },
+      });
+      return user.id;
     });
-    if (consumed.count !== 1)
-      throw new ApiError(400, 'This verification link is invalid or expired.');
-    res.json({ data: { message: 'Email verified. You can now sign in.' } });
+    if (!userId) throw new ApiError(400, invalidCode);
+    const membership = await db.organizationMember.findFirst({ where: { userId } });
+    if (!membership) throw new ApiError(403, 'No workspace membership.');
+    res.json({
+      data: {
+        message: 'Email verified.',
+        accessToken: await tokens(userId, membership.organizationId, res),
+      },
+    });
   }),
 );
 auth.post(
@@ -111,17 +143,24 @@ auth.post(
     const { email } = z.object({ email: z.string().email() }).parse(req.body);
     const user = await db.user.findUnique({ where: { email: email.toLowerCase() } });
     if (user && !user.verified) {
-      const token = randomBytes(32).toString('hex');
-      await db.user.update({
-        where: { id: user.id },
-        data: {
-          verificationHash: hash(token),
-          verificationExpires: new Date(Date.now() + 86400000),
-        },
+      if (
+        user.verificationExpires &&
+        user.verificationExpires.getTime() >
+          Date.now() + verificationLifetime - verificationCooldown
+      )
+        throw new ApiError(429, 'Please wait 60 seconds before requesting a new code.');
+      const { code, ...verification } = createVerification(user.email);
+      const updated = await db.user.updateMany({
+        where: { id: user.id, verified: false, verificationHash: user.verificationHash },
+        data: verification,
       });
-      await sendLink(user.email, user.name, token, 'verify');
+      if (!updated.count)
+        throw new ApiError(429, 'Please wait 60 seconds before requesting a new code.');
+      await sendVerificationCode(user.email, user.name, code);
     }
-    res.json({ data: { message: 'If your account needs verification, an email has been sent.' } });
+    res.json({
+      data: { message: 'If your account needs verification, a six-digit code has been sent.' },
+    });
   }),
 );
 auth.post(

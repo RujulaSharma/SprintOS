@@ -37,7 +37,7 @@ SprintOS is backed by a real PostgreSQL 17 database and a modular Express REST +
 
 ### Authentication & Multi-Tenant Security
 
-- **Full Account Lifecycle:** Registration (which provisions a new organization and `ADMIN` membership), email verification, verification resend, password recovery, and password reset.
+- **Full Account Lifecycle:** Registration provisions a new organization and `ADMIN` membership, then emails a six-digit verification code. Codes expire in 10 minutes, allow five attempts, and can be resent after 60 seconds. Verification opens the workspace automatically. Password recovery uses a separate reset link.
 - **Hardened Sessions:** `bcryptjs` password hashing (cost 12), short-lived 15-minute JWT bearer access tokens stored in memory, and 7-day rotating `HttpOnly` (`SameSite=Strict`) refresh cookies scoped to `/api/auth`.
 - **Live Authorization & Revocation:** Every API request and WebSocket handshake verifies live session presence (`RefreshToken`) and active organization membership/role in PostgreSQL. Logout and password changes immediately revoke active sessions and connected sockets.
 - **Defense in Depth:** Strict origin checks on cookie-authenticated endpoints, Helmet security headers, tiered rate limiting (`600 req/min` on `/api`, `60 req/15min` on `/api/auth`), and automatic credential redaction in Pino HTTP logs.
@@ -366,7 +366,7 @@ npm audit --omit=dev     # Audit production dependencies
 ```
 
 - **Integration Suites (`backend/tests/`):**
-  - `accounts.test.ts` verifies registration, hashed tokens, verification resend invalidation, password reset, and session invalidation (with the mail adapter mocked for deterministic token capture).
+  - `accounts.test.ts` verifies registration, email-bound verification codes, expiry, resend cooldown, persistent attempt limits, concurrent single-use redemption, password reset, and session invalidation (with the mail adapter mocked for deterministic code capture).
   - `api.test.ts` exercises organization isolation, RBAC enforcement, project/task CRUD, filtering/pagination, Kanban positioning, dependency cycle rejection, blocked completion rules, file upload MIME/magic-byte validation, comments, and report CSV generation against a real PostgreSQL instance.
 - **End-to-End Smoke Script (`scripts/smoke.mjs`):**
   With the API, seeded database, and local mail inbox running:

@@ -49,9 +49,9 @@ try {
   const inbox = await fetch('http://127.0.0.1:8025/api/messages').then((r) => r.json());
   const message = inbox.find((m) => m.to === email);
   assert.ok(message, 'Registration email arrived through actual SMTP');
-  const token = message.raw.match(/verify\?token=([a-f0-9]+)/)?.[1];
-  assert.ok(token, 'Verification link present');
-  await call('/auth/verify', { token });
+  const code = message.raw.match(/verification code is (\d{6})/)?.[1];
+  assert.ok(code, 'Six-digit verification code present');
+  await call('/auth/verify', { email, code });
   const own = await call('/auth/login', { email, password });
   const other = await call('/auth/login', { email: env.SEED_EMAIL, password: env.SEED_PASSWORD });
   ownSocket = io('http://127.0.0.1:4000', {

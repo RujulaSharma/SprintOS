@@ -52,7 +52,10 @@ const bodies: Record<string, unknown> = {
     { email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 10 } },
     ['email', 'password'],
   ),
-  'post /auth/verify': object({ token: text }, ['token']),
+  'post /auth/verify': object(
+    { email: { type: 'string', format: 'email' }, code: { type: 'string', pattern: '^\\d{6}$' } },
+    ['email', 'code'],
+  ),
   'post /auth/resend-verification': object({ email: { type: 'string', format: 'email' } }, [
     'email',
   ]),

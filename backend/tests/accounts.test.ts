@@ -1,11 +1,16 @@
 import 'dotenv/config';
-import { randomUUID, createHash } from 'crypto';
+import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { app } from '../src/app';
 import { db } from '../src/lib/db';
-import { sendLink } from '../src/services/mail';
-jest.mock('../src/services/mail', () => ({ sendLink: jest.fn().mockResolvedValue(undefined) }));
+import { sendLink, sendVerificationCode } from '../src/services/mail';
+import { matchesVerification } from '../src/services/verification';
+jest.mock('../src/services/mail', () => ({
+  sendLink: jest.fn().mockResolvedValue(undefined),
+  sendVerificationCode: jest.fn().mockResolvedValue(undefined),
+}));
 const delivered = jest.mocked(sendLink);
+const codes = jest.mocked(sendVerificationCode);
 const email = `account-${randomUUID()}@example.test`;
 const password = 'Account-' + randomUUID();
 let organizationId = '';
@@ -29,16 +34,35 @@ test('registration, verification, resend, reset and password change enforce toke
   expect(user.password).not.toBe(password);
   expect(user.verified).toBe(false);
   expect((await request(app).post('/api/auth/login').send({ email, password })).status).toBe(403);
-  const originalToken = delivered.mock.calls.at(-1)![2];
-  expect(user.verificationHash).toBe(createHash('sha256').update(originalToken).digest('hex'));
+  const originalToken = codes.mock.calls.at(-1)![2];
+  expect(originalToken).toMatch(/^\d{6}$/);
+  expect(matchesVerification(email, originalToken, user.verificationHash!)).toBe(true);
+  expect((await request(app).post('/api/auth/resend-verification').send({ email })).status).toBe(
+    429,
+  );
+  await db.user.update({
+    where: { id: user.id },
+    data: { verificationExpires: new Date(Date.now() - 1000) },
+  });
+  expect(
+    (await request(app).post('/api/auth/verify').send({ email, code: originalToken })).status,
+  ).toBe(400);
   await request(app).post('/api/auth/resend-verification').send({ email });
-  const token = delivered.mock.calls.at(-1)![2];
-  expect(token).not.toBe(originalToken);
+  const token = codes.mock.calls.at(-1)![2];
   expect((await request(app).post('/api/auth/verify').send({ token: originalToken })).status).toBe(
     400,
   );
-  expect((await request(app).post('/api/auth/verify').send({ token })).status).toBe(200);
-  expect((await request(app).post('/api/auth/verify').send({ token })).status).toBe(400);
+  expect(
+    (await request(app).post('/api/auth/verify').send({ email: 'other@example.test', code: token }))
+      .status,
+  ).toBe(400);
+  const verified = await request(app).post('/api/auth/verify').send({ email, code: token });
+  expect(verified.status).toBe(200);
+  expect(verified.body.data.accessToken).toBeTruthy();
+  expect(verified.headers['set-cookie']).toBeDefined();
+  expect((await request(app).post('/api/auth/verify').send({ email, code: token })).status).toBe(
+    400,
+  );
   const session = await request(app).post('/api/auth/login').send({ email, password });
   expect(session.status).toBe(200);
   await request(app).post('/api/auth/forgot').send({ email });
@@ -79,6 +103,59 @@ test('registration, verification, resend, reset and password change enforce toke
     ).status,
   ).toBe(200);
   expect((await request(app).post('/api/auth/login').send({ email, password })).status).toBe(200);
+});
+
+test('verification code attempts persist, are capped at five and reset only on resend', async () => {
+  const testEmail = `otp-${randomUUID()}@example.test`;
+  let testOrg = '';
+  let testUser = '';
+  try {
+    expect(
+      (
+        await request(app).post('/api/auth/register').send({
+          email: testEmail,
+          password,
+          name: 'OTP Test',
+          organization: 'OTP Test',
+        })
+      ).status,
+    ).toBe(201);
+    const user = await db.user.findUniqueOrThrow({
+      where: { email: testEmail },
+      include: { memberships: true },
+    });
+    testUser = user.id;
+    testOrg = user.memberships[0].organizationId;
+    const code = codes.mock.calls.at(-1)![2];
+    const wrong = code === '000000' ? '111111' : '000000';
+    await Promise.all(
+      Array.from({ length: 7 }, () =>
+        request(app).post('/api/auth/verify').send({ email: testEmail, code: wrong }).expect(400),
+      ),
+    );
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).verificationAttempts).toBe(
+      5,
+    );
+    await request(app).post('/api/auth/verify').send({ email: testEmail, code }).expect(400);
+    await db.user.update({
+      where: { id: user.id },
+      data: { verificationExpires: new Date(Date.now() - 1000) },
+    });
+    await request(app).post('/api/auth/resend-verification').send({ email: testEmail }).expect(200);
+    const replacement = codes.mock.calls.at(-1)![2];
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).verificationAttempts).toBe(
+      0,
+    );
+    const outcomes = await Promise.all(
+      [1, 2].map(() =>
+        request(app).post('/api/auth/verify').send({ email: testEmail, code: replacement }),
+      ),
+    );
+    expect(outcomes.map((r) => r.status).sort()).toEqual([200, 400]);
+  } finally {
+    if (testOrg) await db.organization.deleteMany({ where: { id: testOrg } });
+    if (testUser) await db.user.deleteMany({ where: { id: testUser } });
+  }
 });
 test('rejects foreign origins before consuming refresh cookies', async () => {
   expect(

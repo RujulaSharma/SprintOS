@@ -1,29 +1,65 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, Layers, ShieldCheck, ChartNoAxesCombined, Eye, EyeOff } from 'lucide-react';
 import { Brand } from '../App';
 import { useAuth } from '../context';
-import { api, send } from '../lib/api';
+import { api, send, setToken } from '../lib/api';
 export function AuthPage({ mode }: { mode: string }) {
-  const { login } = useAuth();
+  const { login, reload } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [resending, setResending] = useState(false);
   const titles: Record<string, [string, string]> = {
     login: ['Welcome back.', 'A fresh perspective on your work starts here.'],
     register: ['Good work starts together.', 'Create a workspace for your team’s next big idea.'],
     forgot: ['Let’s get you back in.', 'We’ll send a reset link to your email.'],
     reset: ['A fresh start.', 'Choose a new password for your account.'],
-    verify: ['Your workspace is waiting.', 'Verify your email to get started.'],
-    'resend-verification': ['One more little step.', 'We’ll send you a fresh verification link.'],
+    verify: [
+      'Check your email.',
+      'Enter your six-digit verification code. It expires in 10 minutes.',
+    ],
+    'resend-verification': [
+      'One more little step.',
+      'We’ll send you a fresh six-digit verification code.',
+    ],
   };
   useEffect(() => {
     setError('');
     setMessage('');
-  }, [mode]);
+    setNotice('');
+    setCode('');
+    setVerificationEmail(location.state?.email || '');
+    setCooldown(location.state?.sent ? 60 : 0);
+  }, [mode, location.key]);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = setTimeout(() => setCooldown((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+  async function resendCode() {
+    setResending(true);
+    setError('');
+    setNotice('');
+    try {
+      const r = await api('/auth/resend-verification', send('POST', { email: verificationEmail }));
+      setNotice(r.data.message);
+      setCode('');
+      setCooldown(60);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setResending(false);
+    }
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -31,7 +67,15 @@ export function AuthPage({ mode }: { mode: string }) {
     const data = Object.fromEntries(new FormData(e.currentTarget));
     try {
       if (mode === 'login') {
-        await login(String(data.email), String(data.password));
+        try {
+          await login(String(data.email), String(data.password));
+        } catch (e) {
+          if ((e as Error).message === 'Please verify your email before signing in.') {
+            navigate('/verify', { state: { email: String(data.email), sent: false } });
+            return;
+          }
+          throw e;
+        }
         navigate('/');
       } else {
         const path =
@@ -45,7 +89,13 @@ export function AuthPage({ mode }: { mode: string }) {
                   ? '/auth/resend-verification'
                   : '/auth/reset';
         const r = await api(path, send('POST', { ...data, token: params.get('token') }));
-        setMessage(r.data.message);
+        if (mode === 'register' || mode === 'resend-verification') {
+          navigate('/verify', { replace: true, state: { email: String(data.email), sent: true } });
+        } else if (mode === 'verify') {
+          setToken(r.data.accessToken);
+          await reload();
+          navigate('/', { replace: true });
+        } else setMessage(r.data.message);
       }
     } catch (e) {
       setError((e as Error).message);
@@ -133,7 +183,7 @@ export function AuthPage({ mode }: { mode: string }) {
                 </label>
               </>
             )}
-            {!['reset', 'verify'].includes(mode) && (
+            {mode !== 'reset' && (
               <label>
                 Email address
                 <input
@@ -142,6 +192,31 @@ export function AuthPage({ mode }: { mode: string }) {
                   autoComplete="email"
                   placeholder="you@company.com"
                   required
+                  {...(mode === 'verify'
+                    ? {
+                        value: verificationEmail,
+                        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                          setVerificationEmail(e.target.value),
+                      }
+                    : {})}
+                />
+              </label>
+            )}
+            {mode === 'verify' && (
+              <label>
+                Verification code
+                <input
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="000000"
+                  pattern="[0-9]{6}"
+                  minLength={6}
+                  maxLength={6}
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 />
               </label>
             )}
@@ -186,7 +261,12 @@ export function AuthPage({ mode }: { mode: string }) {
                 {message}
               </p>
             )}
-            <button className="btn primary auth-submit" disabled={busy || !!message}>
+            {notice && (
+              <p className="form-success" role="status">
+                {notice}
+              </p>
+            )}
+            <button className="btn primary auth-submit" disabled={busy || resending || !!message}>
               {busy
                 ? 'Just a moment…'
                 : mode === 'login'
@@ -198,13 +278,27 @@ export function AuthPage({ mode }: { mode: string }) {
                       : mode === 'reset'
                         ? 'Update password'
                         : mode === 'resend-verification'
-                          ? 'Send verification link'
-                          : 'Verify email'}
+                          ? 'Send verification code'
+                          : 'Verify and open workspace'}
             </button>
+            {mode === 'verify' && (
+              <button
+                className="btn auth-submit"
+                type="button"
+                onClick={resendCode}
+                disabled={busy || resending || cooldown > 0 || !verificationEmail}
+              >
+                {resending
+                  ? 'Sending code…'
+                  : cooldown > 0
+                    ? `Resend code in ${cooldown}s`
+                    : 'Send a new code'}
+              </button>
+            )}
           </form>
           {mode === 'login' && (
             <p className="auth-switch">
-              <Link to="/resend-verification">Need a new verification email?</Link>
+              <Link to="/resend-verification">Need a verification code?</Link>
             </p>
           )}
           <p className="auth-switch">
